@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Помощник по возражениям</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:640px;margin:20px auto;padding:0 12px;background:#f5f6f8}
+  .card{background:#fff;border-radius:10px;padding:16px;box-shadow:0 1px 4px #0002}
+  .crumbs{font-size:13px;color:#777;margin-bottom:8px}
+  .say{font-size:18px;margin:12px 0;padding:10px;background:#eef5ff;border-left:4px solid #3b82f6}
+  .tips{font-size:14px;color:#444}
+  button{display:block;width:100%;text-align:left;margin:6px 0;padding:12px;border:1px solid #cbd5e1;
+         border-radius:8px;background:#fff;font-size:15px;cursor:pointer}
+  button:hover{background:#f0f7ff}
+  .nav button{display:inline-block;width:auto;margin-right:6px}
+  .result{padding:12px;background:#e8f8ee;border-radius:8px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="card" id="app"></div>
+<script>
+let tree, history = [], log = [];
+
+async function init() {
+  tree = await (await fetch('tree.json')).json();
+  history = [tree.start];
+  render();
+}
+
+function go(next, label) {
+  log.push({from: history[history.length-1], choice: label});
+  history.push(next);
+  render();
+}
+
+function back() {
+  if (history.length > 1) { history.pop(); log.pop(); render(); }
+}
+
+function reset() { history = [tree.start]; log = []; render(); }
+
+function render() {
+  const id = history[history.length-1];
+  const n = tree.nodes[id];
+  const crumbs = history.map(h => tree.nodes[h].title).join(' → ');
+  let html = `<div class="crumbs">${crumbs}</div><h2>${n.title}</h2>`;
+  if (n.say) html += `<div class="say">${n.say}</div>`;
+  if (n.tips) html += `<ul class="tips">${n.tips.map(t => `<li>${t}</li>`).join('')}</ul>`;
+  if (n.options) {
+    html += n.options.map((o,i) => `<button data-i="${i}">${o.label}</button>`).join('');
+  }
+  if (n.result) {
+    html += `<div class="result">Итог: ${n.result.text}</div>`;
+    html += `<button id="save">Сохранить результат</button>`;
+  }
+  html += `<div class="nav"><button id="back">← Назад</button><button id="reset">В начало</button></div>`;
+  const app = document.getElementById('app');
+  app.innerHTML = html;
+  app.querySelectorAll('button[data-i]').forEach(b => {
+    b.onclick = () => { const o = n.options[b.dataset.i]; go(o.next, o.label); };
+  });
+  app.querySelector('#back').onclick = back;
+  app.querySelector('#reset').onclick = reset;
+  const s = app.querySelector('#save');
+  if (s) s.onclick = () => save(n.result);
+}
+
+async function save(result) {
+  const dealId = new URLSearchParams(location.search).get('deal_id');
+  const payload = {deal_id: dealId, result: result.code, path: log};
+  console.log(payload);
+  // await fetch('/api/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+  alert('Результат: ' + result.text);
+}
+
+init();
+</script>
+</body>
+</html>
